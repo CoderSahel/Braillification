@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Braillification: PDF to braille and speech</title>
+<meta name="description" content="A web app that turns a PDF into braille or an MP3. Made for the Google Solution Challenge 2023.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%231c1c44'/%3E%3Cg fill='%23ffd700'%3E%3Ccircle cx='11' cy='7' r='3.5'/%3E%3Ccircle cx='11' cy='16' r='3.5'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <strong>Braille Heads</strong>
+  <nav><a href="#how">How it works</a><a href="#run">Run it</a><a href="https://github.com/CoderSahel/Braillification">Code</a></nav>
+</header>
+<main>
+  <section class="hero">
+    <p class="cells" lang="en-Brai" aria-hidden="true">⠠⠃⠗⠁⠊⠇⠇⠑</p>
+    <h1>PDF in. Braille or speech out.</h1>
+    <p>Braillification turns a PDF into a braille PDF or an MP3, so visually impaired students can read the same books and lessons as everyone else.</p>
+    <a class="button" href="https://braillification-sahel.onrender.com">Open the app</a>
+  </section>
+
+  <section>
+    <h2>Use it</h2>
+    <ol>
+      <li>Sign up and log in.</li>
+      <li>Choose a PDF and click <strong>Upload</strong>.</li>
+      <li>Click <strong>Convert to Braille</strong> or <strong>Download MP3</strong>.</li>
+    </ol>
+    <img src="app.jpg" width="1145" height="959" alt="The app's main page, with buttons to upload a PDF, convert it to braille and download an MP3">
+  </section>
+
+  <section id="how">
+    <h2>How it works</h2>
+    <p>PyMuPDF reads the text. The project's own translator turns each word into Unified English Braille:</p>
+    <table>
+      <thead><tr><th scope="col">Rule</th><th scope="col">Text</th><th scope="col">Braille</th></tr></thead>
+      <tbody>
+        <tr><td>Common words become one sign</td><td>the</td><td class="cells">⠮</td></tr>
+        <tr><td>A capital gets a sign in front</td><td>Sahel</td><td class="cells">⠠⠎⠁⠓⠑⠇</td></tr>
+        <tr><td>So does a number</td><td>123</td><td class="cells">⠼⠁⠃⠉</td></tr>
+        <tr><td>A single letter is marked, because ⠃ alone means "but"</td><td>b</td><td class="cells">⠰⠃</td></tr>
+      </tbody>
+    </table>
+    <p>The braille is written to a new PDF with fpdf2. For the MP3, the text goes to Google's speech service through gTTS. Pages and accounts run on Flask and SQLite.</p>
+  </section>
+
+  <section id="run">
+    <h2>Run it on your computer</h2>
+    <pre tabindex="0">git clone https://github.com/CoderSahel/Braillification.git
+cd Braillification
+python3 -m venv .venv
+source .venv/bin/activate    # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+python main.py</pre>
+    <p>Then open <code>http://127.0.0.1:5000</code>.</p>
+  </section>
+
+  <section>
+    <h2>Why we made it</h2>
+    <p>It was our entry for the Google Solution Challenge 2023, under the United Nations goal of Quality Education.</p>
+    <p>Team: Sahel Bej, Debjit Daw, Snahanku Karar and Priyanshu.</p>
+  </section>
+</main>
+</body>
+</html>

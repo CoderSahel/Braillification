@@ -59,10 +59,12 @@
                         <div class="text-center form-group">
                             {{form.submit(class="btn btn-outline-info")}}
                         </div>
+                        {%if mail_is_set_up()%}
                         <br/>
                         <small class="text-muted ml-2">
                             <a href="{{url_for('reset_request')}}">Forgot Password?</a>
                         </small>
+                        {%endif%}
                     </form>
                 </div>
             </div>

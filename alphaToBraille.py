@@ -1,183 +1,95 @@
-# Translate alphabet based text to braille.
-import mapAlphaToBraille, mapBrailleToAlpha
+"""Translate English text to Unified English Braille (UEB).
 
-CAPITAL = chr(10272)  # ⠠
-NUMBER = chr(10300)  # ⠼
+1. Split the text into lines, and each line into words.
+2. Split each word into letters, numbers and punctuation.
+3. Numbers use the signs of the letters a to j, so a number sign (⠼) goes first:
+   "7" is ⠼⠛ but "g" is ⠛.
+4. A capital letter gets a capital sign (⠠) in front. A word all in capitals gets two.
+5. Common words become one sign ("the" is ⠮). This is only allowed when the word
+   stands alone: "the!" is shortened, "them" is not.
+6. A single letter also reads as a word ("b" is "but"), so a real single letter gets
+   a grade 1 sign (⠰) in front.
+
+Only whole-word contractions are used. Longer words are spelled out.
+"""
+import re
+import unicodedata
+
+from mapAlphaToBraille import (accents, contractions, letters, lower_contractions, numbers,
+                               punctuation, shortforms)
+
+CAPITAL = '⠠'
+NUMBER = '⠼'
+GRADE_1 = '⠰'
 UNRECOGNIZED = '?'
-n="NO FILE"
-# There is no braille symbol for a generic quote (").
-# There is only open quotation (“) and closed quotation (”).
-# Therefore we must keep track of what the last quotation was
-# so that we may convert the generic quotation to a specific one.
-open_quotes = True
+
+LIGATURES = {'ﬀ': 'ff', 'ﬁ': 'fi', 'ﬂ': 'fl', 'ﬃ': 'ffi', 'ﬄ': 'ffl', 'ﬅ': 'st', 'ﬆ': 'st'}
+PARTS = re.compile(r"[0-9]+(?:[.,][0-9]+)*|[^\W\d_]+(?:['’][^\W\d_]+)*|.", re.DOTALL)
+# What may come before and after a word that still stands alone.
+BEFORE = re.compile(r"(?:.*[-\u00ad‐‑‒–—―])?[(\[{\"“‘']*", re.DOTALL)
+AFTER = re.compile(r"[)\]}\"”’'.,;:!?…]*(?:[-\u00ad‐‑‒–—―]|$)")
 
 
-def extract_words(string):
-    # Split up a sentence based on whitespace (" ") and new line ("\n") chars.
-    words = string.split(" ")
-    result = []
-    for word in words:
-        temp = word.split("\n")
-        for item in temp:
-            result.append(item)
-    return result
-
-
-def is_braille(char):
-    # Return true if a char is braille.
-    if len(char) > 1:
-        return False
-    return char in mapBrailleToAlpha.letters \
-        or char in mapBrailleToAlpha.numbers \
-        or char in mapBrailleToAlpha.punctuation \
-        or char in mapBrailleToAlpha.contractions \
-        or char == CAPITAL \
-        or char == NUMBER
-
-
-def trim(word):
-    # Remove punctuation around a word. Example: cat." becomes cat
-    while len(word) is not 0 and not word[0].isalnum():
-        word = word[1:]
-    while len(word) is not 0 and not word[-1].isalnum():
-        word = word[:-1]
-    return word
-
-
-def numbers_handler(word):
-    # Replace each group of numbers in a word to their respective braille representation.
-    if word == "":
-        return word
-    result = word[0]
-    if word[0].isdigit():
-        result = NUMBER + mapAlphaToBraille.numbers.get(word[0])
-    for i in range(1, len(word)):
-        if word[i].isdigit() and word[i-1].isdigit():
-            result += mapAlphaToBraille.numbers.get(word[i])
-        elif word[i].isdigit():
-            result += NUMBER + mapAlphaToBraille.numbers.get(word[i])
-        else:
-            result += word[i]
-    return result
-
-
-def capital_letters_handler(word):
-    # Put the capital escape code before each capital letter.
-    if word == "":
-        return word
-    result = ""
-    for char in word:
-        if char.isupper():
-            result += CAPITAL + char.lower()
-        else:
-            result += char.lower()
-    return result
-
-
-def find_utf_code(char):
-    # Find the UTF code of a particular character. Used what an unidentified char is found.
-    if len(char) != 1:
-        return -1
-    for i in range(0, 55000):
-        if char == chr(i):
-            return i
-
-
-def char_to_braille(char):
-    # Convert an alphabetic char to braille.
-    if is_braille(char):
-        return char
-    elif char == "\n":
-        return "\n"
-    elif char == "\"":
-        global open_quotes
-        if open_quotes:
-            open_quotes = not open_quotes
-            return mapAlphaToBraille.punctuation.get("“")
-        else:
-            open_quotes = not open_quotes
-            return mapAlphaToBraille.punctuation.get("”")
-    elif char in mapAlphaToBraille.letters and char.isupper():
-        return CAPITAL + mapAlphaToBraille.letters.get(char)
-    elif char in mapAlphaToBraille.letters:
-        return mapAlphaToBraille.letters.get(char)
-    elif char in mapAlphaToBraille.punctuation:
-        return mapAlphaToBraille.punctuation.get(char)
-    else:
-        print("Unrecognized Symbol:", char, "with UTF code:", find_utf_code(char))
+def letter_to_braille(char):
+    base, *marks = unicodedata.normalize('NFD', char)
+    if base.lower() not in letters or any(mark not in accents for mark in marks):
         return UNRECOGNIZED
+    capital = CAPITAL if base.isupper() else ''
+    return ''.join(accents[mark] for mark in marks) + capital + letters[base.lower()]
+
+
+def letters_to_braille(text):
+    result = ''
+    for run in re.split(r"(['’])", text):
+        if len(run) > 1 and run.isupper() and run.isascii():
+            result += CAPITAL * 2 + ''.join(letters[char] for char in run.lower())
+        else:
+            result += ''.join(punctuation.get(char) or letter_to_braille(char) for char in run)
+    return result
+
+
+def capital_sign(word):
+    if len(word) > 1 and word.isupper():
+        return CAPITAL * 2
+    return CAPITAL if word[0].isupper() else ''
 
 
 def word_to_braille(word):
-    # Convert an alphabetic word to braille.
-    if word in mapAlphaToBraille.contractions:
-        return mapAlphaToBraille.contractions.get(word)
-    else:
-        result = ""
-        for char in word:
-            result += char_to_braille(char)
-        return result
+    lower = word.lower()
+    regular_case = word in (lower, lower.capitalize(), word.upper())
+    if regular_case and lower in lower_contractions:
+        return capital_sign(word) + lower_contractions[lower]
+
+    result = ''
+    for match in PARTS.finditer(word):
+        part = match.group()
+        before, after = word[:match.start()], word[match.end():]
+        if part[0] in numbers:
+            result += NUMBER + ''.join(numbers.get(char) or punctuation[char] for char in part)
+        elif part[0].isalpha():
+            lower = part.lower()
+            regular_case = part in (lower, lower.capitalize(), part.upper())
+            alone = BEFORE.fullmatch(before) and AFTER.match(after)
+            if alone and regular_case and lower in contractions:
+                result += capital_sign(part) + contractions[lower]
+                continue
+            looks_like_word = alone and (
+                lower in shortforms or (lower in letters and lower not in 'aio'))
+            looks_like_number = before and before[-1] in numbers and part[0] in 'abcdefghij'
+            if looks_like_word or looks_like_number:
+                result += GRADE_1
+            result += letters_to_braille(part)
+        elif part == '"':
+            result += punctuation['“' if BEFORE.fullmatch(before) and after else '”']
+        elif '\u2800' <= part <= '\u28ff':  # Already braille.
+            result += part
+        else:
+            result += punctuation.get(part, UNRECOGNIZED)
+    return result
 
 
-def build_braille_word(trimmed_word, shavings, index, braille):
-    # Translate a trimmed word to braille then re-attach the shavings.
-    if shavings == "":
-        braille += word_to_braille(trimmed_word)
-    else:
-        for i in range(0, len(shavings)):
-            if i == index and trimmed_word is not "":
-                braille += word_to_braille(trimmed_word)
-            braille += word_to_braille(shavings[i])
-        if index == len(shavings):  # If the shavings are all at the beginning.
-            braille += word_to_braille(trimmed_word)
-    return braille
-
-
-def translate(string):
-    # Convert alphabetic text to braille.
-    braille = ""
-    words = extract_words(string)
-    for word in words:
-        word = numbers_handler(word)
-        word = capital_letters_handler(word)
-        trimmed_word = trim(word)  # Remove punctuation (ex: change dog?" to dog)
-        untrimmed_word = word
-        index = untrimmed_word.find(trimmed_word)
-        shavings = untrimmed_word.replace(trimmed_word, "")
-        braille = build_braille_word(trimmed_word, shavings, index, braille) + " "
-    return braille[:-1]  # Remove the final space that was added.
-
-'''
-The Algorithm for Translating Alphabet Based Text to Grade 2 Braille:
-1. Split up the text into words by dividing them based on whitespace characters.
-    - Whitespace includes spaces (' ') and new lines ('\n')
-2. For each word, handle the numbers first.
-    - Numbers in braille use the same symbols as the first 10 letters of the alphabet.
-        - The number '7' and the letter 'g' are both represented by '⠛'.
-        - To differentiate between numbers and letters, an escape code (⠼) is placed before groups of numbers.
-        - Therefore '7' is actually '⠼⠛' whereas 'g' is only '⠛'.
-    - In this step, only the numbers are dealt with, so there will be a mix of both braille and Alphabet symbols.
-        - Example: "123-456-JUNK" becomes "⠼⠁⠃⠉-⠼⠙⠑⠋-JUNK"
-3. Handle the capitals.
-    - Similarly to numbers in braille, capital letters need an escape code (⠠).
-    - The escape code (⠠) is added to the beginning of each capital letter and the letter is changed to lowercase.
-        - Example 1: "⠼⠁⠃⠉-⠼⠙⠑⠋-JUNK" becomes "⠼⠁⠃⠉-⠼⠙⠑⠋-⠠j⠠u⠠n⠠k". The dashes still remain.
-        - Example 2: "Sweet" becomes "⠠sweet". The non-capital letters remain untouched.
-4. Trim the word.
-    - Sometimes the words extracted contain punctuation attached to them such as commas or brackets.
-    - Words need to be trimmed so that they can be converted to contractions.
-        - Example: The word "the" is represented by a single braille symbol (⠮).
-        - If the word "the" has punctuation around it ("the!") then it will not be interpreted correctly.
-        - This is also why capitals are converted to lowercase in step 3 because "The" would not work either.
-    - The characters that are trimmed off are called "shavings".
-        - Example: In the word "!where?", the shavings are "!?" and the trimmed word is "where".
-5. Build the translation.
-    a) Check to see if the trimmed word can be contracted.
-        - This includes common words like "the", "in", "you" etc...
-    b) Translate the remaining characters that are still alphabetic.
-    c) Translate the shavings (this will mostly just be punctuation).
-        - Exceptions to be mindful of:
-            - There is no braille symbol for a generic quote (")
-            - There is only open quotation (“) and closed quotation (”).
-            - Therefore we must keep track of what the last quotation was to convert it correctly.
-'''
+def translate(text):
+    for ligature, plain in LIGATURES.items():
+        text = text.replace(ligature, plain)
+    lines = unicodedata.normalize('NFC', text).split('\n')
+    return '\n'.join(' '.join(map(word_to_braille, line.split())) for line in lines)
