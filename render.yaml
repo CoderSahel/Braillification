@@ -1,5 +1,6 @@
 # Render Blueprint: New > Blueprint, then pick this repository.
-# On the free plan the accounts are wiped at every restart.
+# On the free plan the accounts are wiped at every restart. SECRET_KEY is left out on
+# purpose, so old login cookies stop working then too.
 services:
   - type: web
     name: braillification-sahel
@@ -13,5 +14,3 @@ services:
         value: 3.12.8
       - key: COOKIE_SECURE
         value: "1"
-      - key: SECRET_KEY
-        generateValue: true
